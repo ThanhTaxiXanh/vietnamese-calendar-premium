@@ -35,7 +35,7 @@ Thêm 4 **GitHub Actions secrets** (Settings → Secrets and variables → Actio
 
 Workflow ghi `android/key.properties` và `android/app/upload-keystore.jks` tạm thời rồi xóa sau khi dựng. Nếu chưa có secrets, bản dựng dùng khóa debug và workflow in cảnh báo — **không dùng để phát hành lên Google Play**.
 
-Cấu hình trong `android/app/build.gradle.kts`: đọc `key.properties` nếu tồn tại; bật R8 (`isMinifyEnabled`, `isShrinkResources`) với `proguard-rules.pro`.
+Cấu hình trong `android/app/build.gradle.kts`: đọc `key.properties` nếu tồn tại. Tính năng thu gọn mã R8 (`isMinifyEnabled`, `isShrinkResources`) được **tắt có chủ đích** để tránh lỗi reflection của plugin trong bản release; APK vẫn được nén và ký bình thường.
 
 ## Ký iOS
 

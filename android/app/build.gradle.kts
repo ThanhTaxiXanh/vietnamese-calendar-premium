@@ -56,12 +56,11 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            // R8/ProGuard shrinking stays off: Flutter plugins rely on
+            // reflection and shrinker rules can break release builds.
+            // The release APK is still zipped and signed normally.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

@@ -63,16 +63,38 @@ jobs:
           fi
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee /tmp/android-build.log
 
       - name: Build release App Bundle
-        run: flutter build appbundle --release
+        run: |
+          set -o pipefail
+          flutter build appbundle --release 2>&1 | tee -a /tmp/android-build.log
+
+      - name: Report build failure
+        if: failure()
+        run: |
+          if [ -f /tmp/android-build.log ]; then
+            tail -n 120 /tmp/android-build.log > /tmp/android-tail.log
+            python3 - <<'PY'
+          import pathlib
+          text = pathlib.Path('/tmp/android-tail.log').read_text(errors='replace')
+          text = ' '.join(text.split())
+          for i in range(0, len(text), 900):
+              chunk = text[i:i + 900].replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+              print(f'::error title=Android build log::{chunk}')
+          PY
+          else
+            echo "::error title=Android build::No build log was captured"
+          fi
 
       - name: Remove signing material
         if: always()
         run: rm -f android/key.properties android/app/upload-keystore.jks
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: release-apk
@@ -80,6 +102,7 @@ jobs:
           retention-days: 14
 
       - name: Upload App Bundle
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: release-aab
