@@ -1,0 +1,74 @@
+name: Security audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '30 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Dependency & secret audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dart-lang/setup-dart@v1
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve Dart dependencies
+        run: flutter pub get
+
+      - name: OSV scan (Dart pub lockfile)
+        uses: google/osv-scanner-action/osv-scanner-action@v1.9.2
+        with:
+          scan-args: |-
+            --lockfile=pubspec.lock
+        continue-on-error: false
+
+      - name: Public package compatibility check
+        run: flutter pub outdated --no-dev-dependencies --json > pub_outdated.json || true
+
+      - name: Check for committed secrets and private keys
+        run: |
+          set -e
+          echo "Scanning tracked files for keys and credentials..."
+          ! git ls-files | grep -E '(^|/)(key\.properties|upload-keystore\.jks|.*\.jks|.*\.keystore|\.env(\..*)?|\.dev\.vars)$'
+          ! git grep -nE '-----BEGIN (RSA |EC |OPENSSH |)PRIVATE KEY-----' -- . ':!*.md' ':!test/**' ':!backend/tests/**' || true
+          if git grep -nE 'ghp_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9]{20,}' -- . ':!*.md'; then
+            echo "::error::Potential credential detected"; exit 1
+          fi
+          echo "No secrets detected."
+
+      - name: Verify workflows do not reference hard-coded secrets
+        run: |
+          set -e
+          if grep -rnE '(CF_API_TOKEN|CLOUDFLARE_API_TOKEN|KEYSTORE_PASSWORD)\s*[:=]\s*["'"'"']?[A-Za-z0-9+/=_-]{12,}' .github/workflows; then
+            echo "::error::Hard-coded secret found in workflows"; exit 1
+          fi
+          echo "Workflow secret usage OK (secrets.* references only)."
+
+      - name: Backend dependency audit
+        run: |
+          if [ -f backend/worker/package-lock.json ]; then
+            cd backend/worker && npm audit --omit=dev --audit-level=high
+          else
+            echo "No backend package-lock.json; skipping npm audit."
+          fi

@@ -1,0 +1,63 @@
+name: Backend tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-test.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: node --test (Worker + D1 adapter)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NODE_NO_WARNINGS: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Syntax check Worker
+        run: node --check backend/worker/src/index.js
+
+      - name: Validate wrangler.toml is valid TOML
+        run: |
+          python3 - <<'PY'
+          import tomllib
+          with open('backend/worker/wrangler.toml', 'rb') as f:
+              data = tomllib.load(f)
+          assert data['name'] == 'lich-viet-sync'
+          assert data['main'] == 'src/index.js'
+          print('wrangler.toml OK:', list(data.keys()))
+          PY
+
+      - name: Apply D1 migration against SQLite
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          con = sqlite3.connect(':memory:')
+          con.executescript(open('backend/worker/migrations/0001_init.sql').read())
+          tables = sorted(r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'"))
+          print('tables:', tables)
+          assert set(['accounts', 'devices', 'link_codes', 'records', 'nonces']).issubset(tables)
+          PY
+
+      - name: Run backend tests
+        working-directory: backend
+        run: node --test tests/worker.test.mjs
