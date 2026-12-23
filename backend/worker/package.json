@@ -1,0 +1,19 @@
+{
+  "name": "lich-viet-sync-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "E2EE sync backend for Lịch Việt Nam Premium (Cloudflare Workers + D1)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test ../tests/worker.test.mjs",
+    "deploy": "wrangler deploy",
+    "migrate:local": "wrangler d1 execute lich-viet-sync --local --file=migrations/0001_init.sql",
+    "migrate:remote": "wrangler d1 execute lich-viet-sync --remote --file=migrations/0001_init.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

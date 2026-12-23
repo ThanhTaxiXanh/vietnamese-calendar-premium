@@ -1,0 +1,19 @@
+name = "lich-viet-sync"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# Gán D1 database vào biến DB sau khi tạo:
+#   npx wrangler d1 create lich-viet-sync
+# rồi dán database_id vào đây (KHÔNG đưa database_id hay secrets vào repo công khai).
+[[d1_databases]]
+binding = "DB"
+database_name = "lich-viet-sync"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+# Để trống nếu chỉ dùng ứng dụng di động (không cần CORS).
+ALLOWED_ORIGIN = ""
+
+# Không cần secret nào: xác thực dùng Ed25519 theo từng yêu cầu,
+# mã truy cập thiết bị được băm SHA-256 trước khi lưu.
