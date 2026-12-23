@@ -30,16 +30,14 @@ jobs:
           rm -rf /tmp/src && mkdir -p /tmp/src && tar -xzf /tmp/repo.tar.gz -C /tmp/src
           ls /tmp/src
 
-      - name: Copy source files into repository
+      - name: Copy source files into repository (without .github)
         run: |
           set -euo pipefail
-          rsync -a --exclude '.git' --exclude '.github/workflows/bootstrap.yml' /tmp/src/ ./
-          git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import Lịch Việt Nam Premium 1.0.0: Flutter app, calendar engine, E2EE sync backend, tests, CI and docs'
+          rsync -a --exclude '.git' --exclude '.github' /tmp/src/ ./
+          git add -A -- . ':!.github'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import Lịch Việt Nam Premium 1.0.0: Flutter app, calendar engine, E2EE sync backend, tests and docs'
 
-      - name: Remove bootstrap workflow and push
+      - name: Push source import
         run: |
           set -euo pipefail
-          git rm -q .github/workflows/bootstrap.yml
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Remove temporary bootstrap workflow'
           git push origin HEAD:main
