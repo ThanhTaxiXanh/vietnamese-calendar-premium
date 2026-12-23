@@ -57,5 +57,5 @@ jobs:
         with:
           name: coverage-lcov
           path: coverage/lcov.info
-          if-no-files-found: warning
+          if-no-files-found: warn
           retention-days: 14
